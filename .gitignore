@@ -1,0 +1,25 @@
+# Secrets: never commit your real API key
+.env
+
+# Virtual environments
+.venv/
+venv/
+
+# Python bytecode and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Notebooks and OS/editor files
+.ipynb_checkpoints/
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,44 @@
+# pyproject.toml is the single config file for a modern Python project:
+# package metadata, dependencies, and settings for tools like pytest and ruff.
+
+[build-system]
+# Hatchling turns src/ladder into an installable package.
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "treasury-ladder"
+version = "0.1.0"
+description = "Backtest a Treasury bond ladder against rolling T-bills and a single 5-year bond using FRED yield curves."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+]
+
+[project.optional-dependencies]
+# Tools needed only for development, installed with: pip install -e ".[dev]"
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.hatch.build.targets.wheel]
+# The distribution is called "treasury-ladder" but the import name is "ladder".
+packages = ["src/ladder"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"  # print a short summary of skipped/failed tests at the end
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# E/W = style errors, F = real bugs (unused imports, undefined names),
+# I = import sorting, B = common bug patterns, UP = modern Python syntax.
+select = ["E", "F", "W", "I", "B", "UP"]
