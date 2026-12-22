@@ -9,6 +9,8 @@ touches the network:
 import json
 import math
 import shutil
+import warnings
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +30,20 @@ EXPECTED_SERIES = [
 ]  # fmt: skip
 EXPECTED_MATURITIES = [1 / 12, 0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 20.0, 30.0]
 FAKE_KEY = "abcdefghijklmnopqrstuvwxyz123456"
+
+
+def pretend_today(monkeypatch: pytest.MonkeyPatch, today: date) -> None:
+    monkeypatch.setattr(data, "_today", lambda: today)
+
+
+@pytest.fixture(autouse=True)
+def sample_is_fresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pretend it's 3 days after the samples end (2024-12-27), so no test warns by accident.
+
+    autouse=True means every test in this file gets this without asking for it.
+    Tests about the stale-data warning pick their own date with pretend_today().
+    """
+    pretend_today(monkeypatch, date(2024, 12, 30))
 
 
 def day(text: str) -> pd.Timestamp:
@@ -181,6 +197,54 @@ def test_no_file_and_no_key_raises_helpful_error(
 
     with pytest.raises(data.FredDataError, match="FRED_API_KEY"):
         data.load_curves(tmp_path)
+
+
+# --- Stale-data warning -----------------------------------------------------------
+
+
+def test_warns_when_cached_data_is_old(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_network: None
+) -> None:
+    shutil.copy(CSV_SAMPLE, tmp_path / data.RAW_FILENAME)
+    pretend_today(monkeypatch, date(2025, 2, 1))
+
+    with pytest.warns(data.StaleDataWarning, match=r"ends 2024-12-27 \(36 days ago\)") as record:
+        data.load_curves(tmp_path)
+
+    assert "refresh=True" in str(record[0].message)
+    assert record[0].filename == __file__  # the warning points at the caller's line
+
+
+@pytest.mark.parametrize(
+    ("today", "should_warn"),
+    [
+        (date(2025, 1, 10), False),  # 14 days old: right at the limit, still fine
+        (date(2025, 1, 11), True),  # 15 days old: one day past the limit
+    ],
+)
+def test_stale_limit_is_more_than_14_days(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, today: date, should_warn: bool
+) -> None:
+    shutil.copy(CSV_SAMPLE, tmp_path / data.RAW_FILENAME)
+    pretend_today(monkeypatch, today)
+
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        data.load_curves(tmp_path)
+
+    warned = any(issubclass(w.category, data.StaleDataWarning) for w in record)
+    assert warned == should_warn
+
+
+def test_no_warning_right_after_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_api: list[str]
+) -> None:
+    # Even years later, freshly downloaded data is as new as FRED has, so don't nag.
+    pretend_today(monkeypatch, date(2030, 1, 1))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # turn any warning into a test failure
+        data.load_curves(tmp_path, api_key=FAKE_KEY)
 
 
 # --- The API key ------------------------------------------------------------------

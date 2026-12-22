@@ -16,8 +16,9 @@ cp .env.example .env   # then put your FRED API key in .env
 
 `ladder.data.load_curves()` returns daily Treasury yields from FRED: 11 maturities from 1 month
 to 30 years, 1962 to today, in percent. The first run downloads them through the FRED API (it
-needs `FRED_API_KEY` in `.env`) and saves `data/raw/fredgraph.csv`. Later runs read that file.
-Pass `refresh=True` to download again.
+needs `FRED_API_KEY` in `.env`) and saves `data/raw/fredgraph.csv`. Later runs read that file, which never updates by itself: if its newest date is more than 14 days
+old, `load_curves` prints a `StaleDataWarning`. Pass `refresh=True` to download again.
+Tests never touch the network; they read the small frozen samples in `tests/fixtures/`.
 
 No API key? Open
 [this link](https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS1MO,DGS3MO,DGS6MO,DGS1,DGS2,DGS3,DGS5,DGS7,DGS10,DGS20,DGS30)

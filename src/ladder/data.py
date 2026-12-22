@@ -14,7 +14,9 @@ Where the data comes from, checked in this order:
    tries to download it.
 
 The cache uses the same CSV format as FRED's website download, so a file saved
-by hand and a file built from the API are interchangeable.
+by hand and a file built from the API are interchangeable. The cache never updates
+by itself: if its newest date is more than STALE_AFTER_DAYS old, load_curves warns
+you to call load_curves(refresh=True).
 
 Values are returned exactly as FRED publishes them: in percent (4.25 means 4.25%),
 with NaN where FRED has no value. Nothing is filled or dropped here; that is
@@ -22,6 +24,8 @@ clean.py's job.
 """
 
 import os
+import warnings
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -55,10 +59,35 @@ MANUAL_DOWNLOAD_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + ",
     SERIES_MATURITIES
 )
 TIMEOUT_SECONDS = (10, 60)  # (seconds to connect, seconds to wait for data)
+STALE_AFTER_DAYS = 14  # longer than any market closure, so only a forgotten refresh trips it
 
 
 class FredDataError(RuntimeError):
     """Raised when yield data can't be found or downloaded."""
+
+
+class StaleDataWarning(UserWarning):
+    """Warns that the cached data hasn't been refreshed in a while."""
+
+
+def _today() -> date:
+    """Return today's date. A separate function so tests can pretend it's another day."""
+    return date.today()
+
+
+def warn_if_stale(curves: pd.DataFrame, max_age_days: int = STALE_AFTER_DAYS) -> None:
+    """Warn if the newest date in `curves` is more than `max_age_days` before today."""
+    if curves.empty:
+        return
+    newest = curves.index.max().date()
+    age_days = (_today() - newest).days
+    if age_days > max_age_days:
+        warnings.warn(
+            f"Cached FRED data ends {newest} ({age_days} days ago). "
+            "Call load_curves(refresh=True) to download newer data.",
+            StaleDataWarning,
+            stacklevel=3,  # point at the code that called load_curves, not at this line
+        )
 
 
 def get_api_key() -> str | None:
@@ -161,9 +190,13 @@ def load_curves(
 
     Raises:
         FredDataError: there is no cached file and no API key, or the download failed.
+
+    Warns:
+        StaleDataWarning: the cached file's newest date is more than STALE_AFTER_DAYS old.
     """
     path = raw_dir / RAW_FILENAME
-    if refresh or not path.exists():
+    downloaded = refresh or not path.exists()
+    if downloaded:
         key = api_key if api_key is not None else get_api_key()
         if not key:
             raise FredDataError(
@@ -176,4 +209,7 @@ def load_curves(
         raw_dir.mkdir(parents=True, exist_ok=True)
         table.to_csv(path)
     # Always read from the file, so fresh downloads and cached data take the same path.
-    return to_maturity_columns(read_fredgraph_csv(path))
+    curves = to_maturity_columns(read_fredgraph_csv(path))
+    if not downloaded:  # right after a download, the data is as new as FRED has
+        warn_if_stale(curves)
+    return curves
