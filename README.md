@@ -12,6 +12,18 @@ pip install -e ".[dev]"
 cp .env.example .env   # then put your FRED API key in .env
 ```
 
+## Data
+
+`ladder.data.load_curves()` returns daily Treasury yields from FRED: 11 maturities from 1 month
+to 30 years, 1962 to today, in percent. The first run downloads them through the FRED API (it
+needs `FRED_API_KEY` in `.env`) and saves `data/raw/fredgraph.csv`. Later runs read that file.
+Pass `refresh=True` to download again.
+
+No API key? Open
+[this link](https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS1MO,DGS3MO,DGS6MO,DGS1,DGS2,DGS3,DGS5,DGS7,DGS10,DGS20,DGS30)
+in a browser and save the file as `data/raw/fredgraph.csv`. FRED blocks scripts from that link,
+so the code never downloads it itself.
+
 ## Run checks
 
 ```bash

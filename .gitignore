@@ -1,6 +1,9 @@
 # Secrets: never commit your real API key
 .env
 
+# Downloaded data (rebuild with ladder.data.load_curves)
+/data/
+
 # Virtual environments
 .venv/
 venv/
