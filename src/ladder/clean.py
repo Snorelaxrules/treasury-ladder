@@ -30,17 +30,10 @@ def clean_curves(df: pd.DataFrame, max_fill_days: int = 5, min_maturities: int =
         - yields are decimals, not percent (4.25 becomes 0.0425).
         The input `df` is not changed.
     """
-    # TODO 1: Remove holiday rows (rows where every maturity is missing).
     df_cleaned = df.dropna(how="all")
-
-    # TODO 2: In each maturity, fill short gaps from the last known value,
-    #         at most `max_fill_days` in a row.
-    df_filled = df_cleaned.ffill(limit=max_fill_days)
-    # TODO 3: Remove rows that still have fewer than `min_maturities` values.
+    df_filled = df_cleaned.copy()
+    if max_fill_days > 0:
+        df_filled = df_cleaned.ffill(limit=max_fill_days)
     df_filtered = df_filled.dropna(thresh=min_maturities)
-
-    # TODO 4: Convert percent to decimal.
     df_final = df_filtered / 100
-
-    # TODO 5: Return the result. Make sure `df` itself is never modified.
     return df_final
